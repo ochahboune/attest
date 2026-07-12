@@ -1,0 +1,27 @@
+{
+	"name": "@veille/agent",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"bin": {
+		"veille": "./dist/cli.js"
+	},
+	"scripts": {
+		"build": "tsc -p tsconfig.json",
+		"typecheck": "tsc -p tsconfig.json --noEmit",
+		"cli": "tsx src/cli.ts",
+		"dev": "tsx src/cli.ts"
+	},
+	"dependencies": {
+		"@anthropic-ai/sdk": "^0.70.0",
+		"@mozilla/readability": "^0.6.0",
+		"@veille/db": "workspace:*",
+		"@veille/prompts": "workspace:*",
+		"jsdom": "^25.0.0",
+		"ulid": "^3.0.0",
+		"zod": "^4.0.0"
+	},
+	"devDependencies": {
+		"@types/jsdom": "^21.1.0"
+	}
+}

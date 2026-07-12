@@ -1,0 +1,13 @@
+{
+	"found": true,
+	"event": "hijri_month_start",
+	"country": "MA",
+	"authority": "ma-habous",
+	"hijri_month": "رمضان",
+	"hijri_year": 1447,
+	"gregorian_start": "2026-02-18",
+	"quote_lang": "ar",
+	"confidence": "high",
+	"sanity_expected": "pass",
+	"verify_expected": "confirm"
+}

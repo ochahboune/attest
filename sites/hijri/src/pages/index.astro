@@ -1,0 +1,39 @@
+---
+import Base from "../layouts/Base.astro";
+---
+
+<Base title="التقويم الهجري — قصص" description="بدايات الأشهر الهجرية موثقة من مصادرها الرسمية.">
+	<h1>التقويم الهجري</h1>
+	<p class="lead">
+		تجميع لبدايات الأشهر الهجرية كما تُعلنها الجهات الرسمية في كل بلد،
+		مع الاستشهاد الحرفي بالبلاغ ورابط المصدر.
+	</p>
+	<ul class="country-list">
+		<li><a href="/ma/">المغرب — وزارة الأوقاف والشؤون الإسلامية</a></li>
+	</ul>
+
+	<style>
+		h1 {
+			font-size: 2rem;
+			font-weight: 700;
+			margin-bottom: 0.5rem;
+		}
+		.lead {
+			color: var(--muted);
+			margin-bottom: 2rem;
+		}
+		.country-list {
+			list-style: none;
+			padding: 0;
+			display: flex;
+			flex-direction: column;
+			gap: 0.75rem;
+		}
+		.country-list li {
+			padding: 1rem;
+			background: var(--surface);
+			border: 1px solid var(--border);
+			border-radius: 6px;
+		}
+	</style>
+</Base>

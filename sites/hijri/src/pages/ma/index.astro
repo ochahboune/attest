@@ -1,0 +1,161 @@
+---
+import Base from "../../layouts/Base.astro";
+import ConfirmedBadge from "../../components/ConfirmedBadge.astro";
+import QuoteBlock from "../../components/QuoteBlock.astro";
+import { getLatestActive, parsePayload } from "../../lib/db.ts";
+
+interface HijriPayload {
+	hijri_month: string;
+	hijri_year: number;
+	gregorian_start: string;
+}
+
+const row = getLatestActive("hijri_month_start", "MA", "ma-habous");
+const payload = row ? parsePayload<HijriPayload>(row) : null;
+
+const gregorianFmt = payload
+	? new Intl.DateTimeFormat("ar", {
+			year: "numeric",
+			month: "long",
+			day: "numeric",
+			weekday: "long",
+		}).format(new Date(payload.gregorian_start))
+	: null;
+---
+
+<Base
+	title="المغرب — التقويم الهجري"
+	description="بدايات الأشهر الهجرية في المغرب كما تعلنها وزارة الأوقاف والشؤون الإسلامية."
+>
+	<nav aria-label="مسار التصفح" class="crumbs">
+		<a href="/">الرئيسية</a> <span>/</span> <span>المغرب</span>
+	</nav>
+	<h1>المغرب — بداية الشهر الهجري</h1>
+	<p class="authority">وزارة الأوقاف والشؤون الإسلامية</p>
+
+	{
+		!row || !payload ? (
+			<div class="empty">
+				<p>لم تُسجَّل بعد أي بلاغ رسمي في قاعدة البيانات.</p>
+				<p class="hint">
+					شغّل عامل الاستخراج على البلاغ الأخير، ثم أدرج الحدث بأمر
+					<code>tsx packages/db/src/scripts/insert-from-pipeline.ts</code>.
+				</p>
+			</div>
+		) : (
+			<article class="event">
+				<div class="event-head">
+					<div>
+						<span class="hijri">{payload.hijri_month} {payload.hijri_year} هـ</span>
+						<time class="gregorian" datetime={payload.gregorian_start}>
+							{gregorianFmt}
+						</time>
+					</div>
+					<ConfirmedBadge
+						commit_mode={row.commit_mode as "auto_single" | "auto_dual" | "human"}
+						confirmed_at={row.confirmed_at}
+					/>
+				</div>
+
+				<QuoteBlock
+					quote={row.quote}
+					source_url={row.source_url}
+					captured_at={row.captured_at}
+					quote_lang={row.quote_lang}
+				/>
+
+				<footer class="meta">
+					<dl>
+						<dt>الثقة</dt>
+						<dd>{row.confidence === "high" ? "مرتفعة" : "متوسطة"}</dd>
+						<dt>وضع الالتزام</dt>
+						<dd>
+							{row.commit_mode === "auto_dual"
+								? "تلقائي — تحقّق من مصدرَين"
+								: row.commit_mode === "human"
+									? "تصحيح يدوي"
+									: "تلقائي — مصدر واحد"}
+						</dd>
+					</dl>
+				</footer>
+			</article>
+		)
+	}
+
+	<style>
+		.crumbs {
+			font-size: 0.9rem;
+			color: var(--muted);
+			margin-bottom: 1rem;
+		}
+		.crumbs a {
+			color: var(--muted);
+		}
+		.crumbs a:hover {
+			color: var(--brand);
+		}
+		h1 {
+			font-size: 2rem;
+			font-weight: 700;
+			margin-bottom: 0.25rem;
+		}
+		.authority {
+			color: var(--muted);
+			margin: 0 0 2rem;
+			font-size: 0.95rem;
+		}
+		.empty {
+			padding: 2rem;
+			background: var(--surface);
+			border: 1px dashed var(--border);
+			border-radius: 6px;
+		}
+		.empty .hint {
+			font-size: 0.9rem;
+			color: var(--muted);
+			margin-top: 0.75rem;
+		}
+		.empty code {
+			background: var(--bg);
+			padding: 0.15em 0.35em;
+			border-radius: 3px;
+			font-size: 0.85em;
+		}
+		.event-head {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 1rem;
+			align-items: center;
+			justify-content: space-between;
+			margin-bottom: 0.5rem;
+		}
+		.hijri {
+			display: block;
+			font-size: 1.75rem;
+			font-weight: 700;
+		}
+		.gregorian {
+			display: block;
+			color: var(--muted);
+			margin-top: 0.25rem;
+		}
+		.meta {
+			margin-top: 1.5rem;
+			padding-top: 1rem;
+			border-top: 1px solid var(--border);
+		}
+		.meta dl {
+			display: grid;
+			grid-template-columns: max-content 1fr;
+			gap: 0.25rem 1rem;
+			margin: 0;
+			font-size: 0.9rem;
+		}
+		.meta dt {
+			color: var(--muted);
+		}
+		.meta dd {
+			margin: 0;
+		}
+	</style>
+</Base>

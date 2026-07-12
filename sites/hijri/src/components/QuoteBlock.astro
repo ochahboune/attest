@@ -1,0 +1,54 @@
+---
+interface Props {
+	quote: string;
+	source_url: string;
+	captured_at: string;
+	quote_lang: string;
+}
+const { quote, source_url, captured_at, quote_lang } = Astro.props;
+const capturedFmt = new Intl.DateTimeFormat("ar", {
+	year: "numeric",
+	month: "long",
+	day: "numeric",
+	hour: "2-digit",
+	minute: "2-digit",
+}).format(new Date(captured_at));
+---
+
+<blockquote class="quote" lang={quote_lang}>
+	<p>«&nbsp;{quote}&nbsp;»</p>
+	<footer class="source">
+		<span>المصدر :</span>{" "}
+		<a href={source_url} target="_blank" rel="noopener noreferrer">
+			{source_url}
+		</a>
+		<span class="captured">— التقاط في {capturedFmt}</span>
+	</footer>
+</blockquote>
+
+<style>
+	.quote {
+		margin: 1.5rem 0;
+		padding: 1.25rem 1.5rem;
+		border-inline-start: 4px solid var(--brand);
+		background: var(--surface);
+		border-radius: 0 4px 4px 0;
+	}
+	.quote p {
+		margin: 0;
+		font-size: 1.05rem;
+		line-height: 1.9;
+	}
+	.source {
+		margin-top: 0.75rem;
+		font-size: 0.85rem;
+		color: var(--muted);
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+		align-items: center;
+	}
+	.captured {
+		color: var(--muted);
+	}
+</style>

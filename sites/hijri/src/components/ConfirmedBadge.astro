@@ -1,0 +1,57 @@
+---
+/*
+ * "Confirmé — vérification automatique" badge. Per A1.1, the label
+ * stays truthful because the citation + source line rendered next to
+ * it constitute the proof. Never say "verified by human" auto.
+ */
+interface Props {
+	commit_mode: "auto_single" | "auto_dual" | "human";
+	confirmed_at: string;
+}
+const { commit_mode, confirmed_at } = Astro.props;
+const label =
+	commit_mode === "human"
+		? "مؤكَّد — تصحيح يدوي"
+		: commit_mode === "auto_dual"
+			? "مؤكَّد — تحقق تلقائي (مصدرَان)"
+			: "مؤكَّد — تحقق تلقائي";
+const date = new Intl.DateTimeFormat("ar", {
+	year: "numeric",
+	month: "long",
+	day: "numeric",
+	hour: "2-digit",
+	minute: "2-digit",
+}).format(new Date(confirmed_at));
+---
+
+<span class="badge">
+	<span class="dot" aria-hidden="true"></span>
+	<span class="label">{label}</span>
+	<span class="date">— {date}</span>
+</span>
+
+<style>
+	.badge {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.35rem 0.75rem;
+		background: color-mix(in srgb, var(--brand) 15%, transparent);
+		border: 1px solid color-mix(in srgb, var(--brand) 40%, transparent);
+		border-radius: 4px;
+		font-size: 0.85rem;
+		color: var(--text);
+	}
+	.dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--brand);
+	}
+	.label {
+		font-weight: 600;
+	}
+	.date {
+		color: var(--muted);
+	}
+</style>

@@ -1,0 +1,24 @@
+{
+	"name": "veille",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"engines": {
+		"node": ">=22"
+	},
+	"packageManager": "pnpm@11.9.0",
+	"scripts": {
+		"agent": "pnpm --filter @veille/agent exec node dist/cli.js",
+		"agent:dev": "pnpm --filter @veille/agent dev",
+		"db:init": "pnpm --filter @veille/db exec node dist/scripts/init.js",
+		"db:query": "pnpm --filter @veille/db exec node dist/scripts/query.js",
+		"site:hijri": "pnpm --filter @veille/site-hijri dev",
+		"build": "pnpm -r build",
+		"typecheck": "pnpm -r typecheck"
+	},
+	"devDependencies": {
+		"@types/node": "^22.10.0",
+		"typescript": "^5.6.0",
+		"tsx": "^4.19.0"
+	}
+}
