@@ -50,30 +50,18 @@ const isHolidayMode = today?.holiday_today != null;
 					<CertaintyBadge certainty={cert} size="sm" />
 				</div>
 
-				{isHolidayMode ? (
-					<>
-						<h1 class="hero-title holiday-title">
-							<span class="mark" aria-hidden="true">
-								✦
-							</span>
-							{today.holiday_today!.name_ar}
-						</h1>
-						<p class="hero-sub">
-							{formatHijri(today)} — <time datetime={nowGregorian}>
-								{formatGregorianFull(nowGregorian)}
-							</time>
-						</p>
-						{today.holiday_today!.note_ar && (
-							<p class="hero-note">{today.holiday_today!.note_ar}</p>
-						)}
-					</>
-				) : (
-					<>
-						<h1 class="hero-title">{formatHijri(today)}</h1>
-						<p class="hero-sub">
-							<time datetime={nowGregorian}>{formatGregorianFull(nowGregorian)}</time>
-						</p>
-					</>
+				{isHolidayMode && (
+					<div class="holiday-ribbon">
+						<span class="mark" aria-hidden="true">✦</span>
+						<span class="holiday-name">{today.holiday_today!.name_ar}</span>
+					</div>
+				)}
+				<h1 class="hero-title">{formatHijri(today)}</h1>
+				<p class="hero-sub">
+					<time datetime={nowGregorian}>{formatGregorianFull(nowGregorian)}</time>
+				</p>
+				{isHolidayMode && today.holiday_today!.note_ar && (
+					<p class="hero-note">{today.holiday_today!.note_ar}</p>
 				)}
 
 				{today.certainty === "sighting_tonight" && (
@@ -140,10 +128,24 @@ const isHolidayMode = today?.holiday_today != null;
 		margin: 0;
 		line-height: 1.1;
 	}
-	.hero-title.holiday-title {
-		display: flex;
-		gap: 0.5rem;
-		align-items: baseline;
+	.holiday-ribbon {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.35rem 0.75rem;
+		margin-bottom: 0.75rem;
+		background: color-mix(in srgb, var(--brand) 22%, transparent);
+		border: 1px solid color-mix(in srgb, var(--brand) 60%, transparent);
+		border-radius: 6px;
+		font-size: 0.95rem;
+		font-weight: 700;
+		color: var(--brand);
+	}
+	.holiday-ribbon .mark {
+		font-size: 0.9em;
+	}
+	.holiday-name {
+		color: var(--brand);
 	}
 	.mark {
 		color: var(--brand);

@@ -68,7 +68,7 @@ if (mode === "holiday" && params.holiday) {
 		const r = resolveHolidayBySlug(params.holiday, year, starts);
 		if (!r) {
 			error = "تعذّر حساب هذه المناسبة — قد تكون بعيدة عن نطاق الجدول الفلكي أو السنة سابقة للمرساة.";
-		} else if (r.resolved.gregorian <= nowGregorian) {
+		} else if (r.resolved.gregorian < nowGregorian) {
 			error = "هذه الأداة للتواريخ القادمة فقط.";
 		} else {
 			result = {
@@ -97,7 +97,7 @@ if (mode === "holiday" && params.holiday) {
 		if (!r) {
 			error =
 				"لا يوجد بلاغ رسمي يسمح باستخراج هذه السنة — الحساب متاح فقط ابتداءً من آخر بلاغ مؤكَّد.";
-		} else if (r.gregorian <= nowGregorian) {
+		} else if (r.gregorian < nowGregorian) {
 			error = "هذه الأداة للتواريخ القادمة فقط.";
 		} else {
 			const monthMeta = monthMetaFromNumber(month);
@@ -252,6 +252,14 @@ const showDay30Note =
 				<time datetime={result.resolved.gregorian}>
 					{fmtGreg(result.resolved.gregorian)}
 				</time>
+				{result.resolved.gregorian === nowGregorian && (
+					<span class="days-marker today">— اليوم</span>
+				)}
+				{(() => {
+					const tomorrow = new Date(`${nowGregorian}T00:00:00Z`);
+					tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+					return result.resolved.gregorian === tomorrow.toISOString().slice(0, 10);
+				})() && <span class="days-marker">— غداً</span>}
 			</p>
 			{showDay30Note && (
 				<p class="result-note">
@@ -391,6 +399,14 @@ const showDay30Note =
 		color: #f97316;
 		font-weight: 700;
 		margin-inline-end: 0.15rem;
+	}
+	.days-marker {
+		margin-inline-start: 0.35rem;
+		font-weight: 700;
+		color: var(--brand);
+	}
+	.days-marker.today {
+		color: var(--brand);
 	}
 	.result-note {
 		margin: 0.5rem 0 0;
