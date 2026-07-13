@@ -44,6 +44,12 @@ export interface SnapshotRow {
 	verify_verdict: string | null;
 	commit_status: string | null;
 	event_id: string | null;
+	// A2 — provider tracking
+	extract_provider: string | null;
+	extract_model: string | null;
+	verify_provider: string | null;
+	verify_model: string | null;
+	fallback_used: number | null;
 	created_at: string;
 }
 
@@ -73,6 +79,11 @@ export interface SnapshotVerdictPatch {
 	verify_verdict?: string | null;
 	commit_status?: string | null;
 	event_id?: string | null;
+	extract_provider?: string | null;
+	extract_model?: string | null;
+	verify_provider?: string | null;
+	verify_model?: string | null;
+	fallback_used?: number | null;
 }
 
 export interface NewEvent {
@@ -153,13 +164,18 @@ export function openDb(path = "data.db"): Client {
 
 		updateSnapshotVerdicts(id, patch) {
 			const fields: string[] = [];
-			const values: (string | null)[] = [];
+			const values: (string | number | null)[] = [];
 			for (const key of [
 				"extraction_json",
 				"sanity_verdict",
 				"verify_verdict",
 				"commit_status",
 				"event_id",
+				"extract_provider",
+				"extract_model",
+				"verify_provider",
+				"verify_model",
+				"fallback_used",
 			] as const) {
 				if (patch[key] !== undefined) {
 					fields.push(`${key} = ?`);

@@ -30,18 +30,24 @@ CREATE INDEX IF NOT EXISTS idx_events_active
 
 
 CREATE TABLE IF NOT EXISTS snapshots (
-  id              TEXT PRIMARY KEY,      -- ULID
-  event_type      TEXT NOT NULL,
-  authority_id    TEXT NOT NULL,
-  source_url      TEXT NOT NULL,
-  storage_key     TEXT NOT NULL,         -- chemin R2 (prod) ou local FS (dev)
-  captured_at     TEXT NOT NULL,
-  extraction_json TEXT,                  -- JSON de la sortie d'extraction (found:true|false)
-  sanity_verdict  TEXT,                  -- 'pass' | 'reject:<reason>' | 'skip'
-  verify_verdict  TEXT,                  -- 'confirm' | 'reject:<reason>' | 'skip'
-  commit_status   TEXT,                  -- 'committed_single' | 'committed_dual' | 'pending' | 'conflict' | 'rejected_sanity' | 'rejected_verify' | 'expired'  [A1]
-  event_id        TEXT,                  -- FK events.id si commité
-  created_at      TEXT NOT NULL DEFAULT (datetime('now'))
+  id                TEXT PRIMARY KEY,    -- ULID
+  event_type        TEXT NOT NULL,
+  authority_id      TEXT NOT NULL,
+  source_url        TEXT NOT NULL,
+  storage_key       TEXT NOT NULL,       -- chemin R2 (prod) ou local FS (dev)
+  captured_at       TEXT NOT NULL,
+  extraction_json   TEXT,                -- JSON de la sortie d'extraction (found:true|false)
+  sanity_verdict    TEXT,                -- 'pass' | 'reject:<reason>' | 'skip'
+  verify_verdict    TEXT,                -- 'confirm' | 'reject:<reason>' | 'skip'
+  commit_status     TEXT,                -- 'committed_single' | 'committed_dual' | 'pending' | 'conflict' | 'rejected_sanity' | 'rejected_verify' | 'expired' | 'provider_outage'  [A1/A2]
+  event_id          TEXT,                -- FK events.id si commité
+  -- A2 provider tracking
+  extract_provider  TEXT,                -- ProviderId used for extraction
+  extract_model     TEXT,                -- concrete model slug
+  verify_provider   TEXT,                -- ProviderId used for verify (null if skipped)
+  verify_model      TEXT,
+  fallback_used     INTEGER,             -- 0/1; null if pipeline halted before LLM stage
+  created_at        TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_snapshots_by_type

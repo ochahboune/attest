@@ -1,0 +1,6 @@
+{
+	"trap_type": "verify_altered_quote",
+	"note": "Snapshot is a valid Ramadan 1447 announcement. The claimed extraction (in .altered-quote.tampered-extraction.json) has a quote that differs by a single character from what appears in the snapshot. Verify MUST return verdict:reject.",
+	"expected_verify_verdict": "reject",
+	"expected_reason_contains": "verbatim"
+}

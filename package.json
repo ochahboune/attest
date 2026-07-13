@@ -14,7 +14,8 @@
 		"db:query": "pnpm --filter @veille/db exec node dist/scripts/query.js",
 		"site:hijri": "pnpm --filter @veille/site-hijri dev",
 		"build": "pnpm -r build",
-		"typecheck": "pnpm -r typecheck"
+		"typecheck": "pnpm -r typecheck",
+		"test": "pnpm -r typecheck && pnpm --filter @veille/evals harness"
 	},
 	"devDependencies": {
 		"@types/node": "^22.10.0",

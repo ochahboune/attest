@@ -47,10 +47,10 @@ Un monorepo unique qui héberge :
 | Snapshots | R2, keyés par `(source_id, captured_at)` | audit trail permanent |
 | Agent runtime | Cloudflare Worker cron + Node CLI local | Worker = production ; CLI = dev/tests/backfill |
 | Gate humain | Bot Telegram (webhook → Worker) | latence humain-in-loop de quelques minutes ; contrôle depuis le téléphone |
-| Modèle extraction | Sonnet 4.6 (température 0) | précis, cache-friendly, 5-10× moins cher qu'Opus |
-| Modèle vérif (1.9) | Opus 4.7 (température 0) | décorrélation d'erreurs — l'exigence du design doc |
-| Modèle génération | Opus 4.7 (température 0.3) | brouillons plus riches, on repasse en 2.6 à 0.2 |
-| Prompt caching | activé sur `COMMON_RULES` + `CONTENT_RULES` | ces blocs sont constants entre appels |
+| Modèle extraction | **Gemini 2.5 Flash** (free tier) — fallback Llama 3.3 | voir [PLAN-AMENDMENT-A2.md](./PLAN-AMENDMENT-A2.md) |
+| Modèle vérification (verrou 3 A1) | **Workers AI Llama 3.3 70B** (free tier) — fallback Gemini Flash | famille distincte de l'extraction, invariant du router |
+| Modèle génération | **Gemini 2.5 Pro** (free tier) — fallback Gemini Flash | voir A2 |
+| Anthropic (Haiku/Sonnet) | référence eval + escalade `LLM_EMERGENCY_PAID` | pas dans le chemin nominal |
 | Prompts stockage | fichiers `.md` avec YAML frontmatter | versionnés git ; loader parse frontmatter + interpole `{{vars}}` |
 | Sanity checks | code TypeScript, PAS prompts | déterministes, testables, ne consomment pas de tokens |
 | Ordre de build | P1 Hijri Maroc → P1 pays diaspora → P2 → satellites → P3 → P4 | dicté par la deadline Ramadan 2027 |
@@ -81,10 +81,12 @@ Ramadan 2027 ≈ 17 février 2027. Cluster complet indexé et vieillissant en GS
 │    1. fetch source_url → HTML                                 │
 │    2. clean → plaintext (readability-style)                   │
 │    3. store snapshot in R2 → snapshot_id                      │
-│    4. extract via Claude Sonnet 4.6 (prompt § event_type)     │
+│    4. extract via LLM router task=extract                     │
+│       (Gemini Flash → Llama fallback, A2.2)                   │
 │    5. IF found=false → log, done                              │
 │    6. sanity check (code) — hors bornes ⇒ auto-reject         │
-│    7. verify pass — Claude Opus 4.7 (prompt 1.9)              │
+│    7. verify pass — LLM router task=verify                    │
+│       (Llama → Gemini Flash fallback, A1 verrou 3 enforced)   │
 │    8. IF verdict=reject → log, done                           │
 │    9. post to Telegram: quote + extracted value + [✅][❌]    │
 └───────────────────────┬───────────────────────────────────────┘

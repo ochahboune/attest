@@ -1,10 +1,17 @@
 export type InputType = "string" | "integer" | "number" | "boolean";
+export type LlmTask = "extract" | "verify" | "generate";
 
 export interface PromptFrontmatter {
 	id: string;
 	purpose?: string;
 	kind?: "system-block";
-	model_hint?: string;
+	/**
+	 * Semantic task hint. The concrete model provider is chosen by
+	 * `packages/agent/src/llm.ts` based on this field, so prompts stay
+	 * provider-agnostic. `kind: system-block` files (shared/*) do not
+	 * declare a task.
+	 */
+	task?: LlmTask;
 	temperature?: number;
 	response_format?: "json_object" | "text";
 	system?: string; // e.g. "$shared/common-rules"
@@ -21,9 +28,13 @@ export interface PromptFile {
 
 export interface RenderedPrompt {
 	id: string;
-	system: string; // resolved (shared block content + optional extra rule)
-	user: string; // interpolated body
-	model_hint: string;
+	system: string;
+	user: string;
+	/**
+	 * Semantic hint for the LLM router. `undefined` only for shared
+	 * blocks, which are never rendered as a full prompt.
+	 */
+	task: LlmTask;
 	temperature: number;
 	response_format: "json_object" | "text";
 }

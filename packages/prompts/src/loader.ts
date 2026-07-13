@@ -18,7 +18,6 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 export const PROMPTS_ROOT = resolve(__dirname, "..");
 
 const DEFAULTS = {
-	model_hint: "claude-sonnet-4-6",
 	temperature: 0,
 	response_format: "json_object" as const,
 };
@@ -96,6 +95,16 @@ export function loadRegistry(root = PROMPTS_ROOT): Registry {
 		render(id, vars) {
 			const file = this.get(id);
 			const fm = file.frontmatter;
+			if (fm.kind === "system-block") {
+				throw new Error(
+					`cannot render shared/system block "${id}" as a full prompt`,
+				);
+			}
+			if (!fm.task) {
+				throw new Error(
+					`prompt "${id}" is missing frontmatter.task (extract | verify | generate)`,
+				);
+			}
 			const systemBase = resolveSystem(fm.system);
 			const extraRule =
 				typeof fm.extra_rule === "string" ? `\n\nADDITIONAL RULE: ${fm.extra_rule}` : "";
@@ -104,7 +113,7 @@ export function loadRegistry(root = PROMPTS_ROOT): Registry {
 				id: fm.id,
 				system: systemBase + extraRule,
 				user,
-				model_hint: fm.model_hint ?? DEFAULTS.model_hint,
+				task: fm.task,
 				temperature: fm.temperature ?? DEFAULTS.temperature,
 				response_format: fm.response_format ?? DEFAULTS.response_format,
 			};
