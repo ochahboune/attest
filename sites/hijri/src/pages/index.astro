@@ -1,15 +1,67 @@
 ---
 import Base from "../layouts/Base.astro";
+import HeroToday from "../components/HeroToday.astro";
+import { getAllActive, parsePayload } from "../lib/db.ts";
+import {
+	deriveHijriToday,
+	monthNumberFromArabic,
+	type Certainty,
+	type ConfirmedMonthStart,
+} from "@veille/hijri-engine";
+
+interface HijriPayload {
+	hijri_month: string;
+	hijri_year: number;
+	gregorian_start: string;
+}
+
+function certaintyFromRow(commitMode: string): Certainty {
+	if (commitMode === "human") return "confirmed_official";
+	return "confirmed_auto";
+}
+
+const rows = getAllActive("hijri_month_start", "MA", "ma-habous");
+const starts: ConfirmedMonthStart[] = rows.flatMap((row) => {
+	const payload = parsePayload<HijriPayload>(row);
+	const monthNumber = monthNumberFromArabic(payload.hijri_month);
+	if (monthNumber === null) return [];
+	return [
+		{
+			hijri_year: payload.hijri_year,
+			hijri_month: monthNumber,
+			gregorian_start: payload.gregorian_start,
+			quote: row.quote,
+			source_url: row.source_url,
+			captured_at: row.captured_at,
+			authority_id: row.authority_id,
+			source_certainty: certaintyFromRow(row.commit_mode),
+		},
+	];
+});
+
+const nowGregorian = new Date().toISOString().slice(0, 10);
+const today = deriveHijriToday(starts, nowGregorian);
 ---
 
-<Base title="التقويم الهجري — قصص" description="بدايات الأشهر الهجرية موثقة من مصادرها الرسمية.">
+<Base title="التقويم الهجري — attest" description="بدايات الأشهر الهجرية موثقة من مصادرها الرسمية.">
 	<h1>التقويم الهجري</h1>
 	<p class="lead">
-		تجميع لبدايات الأشهر الهجرية كما تُعلنها الجهات الرسمية في كل بلد،
-		مع الاستشهاد الحرفي بالبلاغ ورابط المصدر.
+		تجميع لبدايات الأشهر الهجرية كما تُعلنها الجهات الرسمية في كل بلد، مع
+		الاستشهاد الحرفي بالبلاغ ورابط المصدر. تاريخ اليوم يُشتقّ آليّاً من آخر
+		بلاغ رسمي.
 	</p>
+
+	<HeroToday
+		today={today}
+		nowGregorian={nowGregorian}
+		authority="وزارة الأوقاف والشؤون الإسلامية"
+	/>
+
 	<ul class="country-list">
-		<li><a href="/ma/">المغرب — وزارة الأوقاف والشؤون الإسلامية</a></li>
+		<li>
+			<a href="/ma/">المغرب — وزارة الأوقاف والشؤون الإسلامية</a>
+			<span class="country-note">{rows.length} بلاغ مسجَّل</span>
+		</li>
 	</ul>
 
 	<style>
@@ -21,6 +73,7 @@ import Base from "../layouts/Base.astro";
 		.lead {
 			color: var(--muted);
 			margin-bottom: 2rem;
+			max-width: 60ch;
 		}
 		.country-list {
 			list-style: none;
@@ -30,10 +83,17 @@ import Base from "../layouts/Base.astro";
 			gap: 0.75rem;
 		}
 		.country-list li {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
 			padding: 1rem;
 			background: var(--surface);
 			border: 1px solid var(--border);
 			border-radius: 6px;
+		}
+		.country-note {
+			font-size: 0.85rem;
+			color: var(--muted);
 		}
 	</style>
 </Base>

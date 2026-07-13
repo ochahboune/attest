@@ -1,0 +1,246 @@
+---
+import CertaintyBadge from "./CertaintyBadge.astro";
+import SourceLine from "./SourceLine.astro";
+import {
+	monthMetaFromNumber,
+	type ResolvedHoliday,
+} from "@veille/hijri-engine";
+
+/*
+ * Three states, per operator decision:
+ *   - before: Ramadan is in the future. Countdown to day 1.
+ *   - inside: today is a day X of Ramadan. Show Eid ETA (estimated
+ *             until Shawwal is confirmed).
+ *   - after:  Ramadan of this Hijri year is over. Component swaps to
+ *             next year's Ramadan (target below).
+ *
+ * The caller passes both Ramadan and Eid ResolvedHolidays for the
+ * relevant Hijri year — this component orchestrates the display.
+ */
+
+export interface RamadanState {
+	/** Which state we render. */
+	phase: "before" | "inside" | "after";
+	/** Ramadan start ResolvedHoliday for the current/next Hijri year. */
+	ramadan: ResolvedHoliday;
+	/** Eid al-Fitr ResolvedHoliday for the same year. */
+	eid: ResolvedHoliday | null;
+	/** If phase='inside', the day of Ramadan (1..30). */
+	day_of_ramadan?: number;
+}
+
+interface Props {
+	state: RamadanState;
+	nowGregorian: string;
+	authority?: string;
+	/** If true, this section takes the position of "next holiday". */
+	promoted?: boolean;
+}
+
+const { state, nowGregorian, authority, promoted = false } = Astro.props;
+
+function fmtGreg(iso: string): string {
+	return new Intl.DateTimeFormat("ar", {
+		weekday: "long",
+		year: "numeric",
+		month: "long",
+		day: "numeric",
+	}).format(new Date(`${iso}T00:00:00Z`));
+}
+
+function daysBetween(fromIso: string, toIso: string): number {
+	return Math.round(
+		(new Date(`${toIso}T00:00:00Z`).getTime() -
+			new Date(`${fromIso}T00:00:00Z`).getTime()) /
+			(24 * 60 * 60 * 1000),
+	);
+}
+
+function daysLabel(n: number): string {
+	if (n === 0) return "اليوم";
+	if (n === 1) return "غداً";
+	if (n <= 10) return `بعد ${n} أيام`;
+	return `بعد ${n} يوماً`;
+}
+
+const ramadanYear = state.ramadan.hijri_year;
+const ramadanMonthName =
+	monthMetaFromNumber(9)?.name_ar ?? "رمضان";
+const eyebrow = promoted ? "القادم" : "رمضان";
+
+const daysUntilRamadan = daysBetween(
+	nowGregorian,
+	state.ramadan.resolved.gregorian,
+);
+
+const daysUntilEid = state.eid
+	? daysBetween(nowGregorian, state.eid.resolved.gregorian)
+	: null;
+---
+
+<section
+	class:list={[
+		"ramadan",
+		`phase-${state.phase}`,
+		promoted ? "is-promoted" : null,
+	]}
+>
+	<header class="ramadan-head">
+		<span class="ramadan-eyebrow">{eyebrow}</span>
+		<CertaintyBadge
+			certainty={state.ramadan.resolved.certainty}
+			size="sm"
+		/>
+	</header>
+
+	<h2 class="ramadan-title">
+		<span class="mark" aria-hidden="true">✦</span>
+		{state.phase === "inside"
+			? `نحن الآن في ${ramadanMonthName} ${ramadanYear} هـ`
+			: `${ramadanMonthName} ${ramadanYear} هـ`}
+	</h2>
+
+	{state.phase === "before" && (
+		<div class="block">
+			<p class="line">
+				<span class="label">بداية الشهر :</span>
+				{state.ramadan.resolved.certainty === "estimated" && (
+					<span class="approx">≈</span>
+				)}
+				<time datetime={state.ramadan.resolved.gregorian}>
+					{fmtGreg(state.ramadan.resolved.gregorian)}
+				</time>
+				<span class="days">— {daysLabel(daysUntilRamadan)}</span>
+			</p>
+			<SourceLine
+				certainty={state.ramadan.resolved.certainty}
+				authority={authority ?? "وزارة الأوقاف والشؤون الإسلامية"}
+				source_url={state.ramadan.resolved.covering_source?.source_url}
+				captured_at={state.ramadan.resolved.covering_source?.captured_at}
+				anchor_month_name_ar={
+					state.ramadan.resolved.estimated_from
+						? monthMetaFromNumber(
+								state.ramadan.resolved.estimated_from.hijri_month,
+							)?.name_ar
+						: undefined
+				}
+				anchor_year={state.ramadan.resolved.estimated_from?.hijri_year}
+			/>
+		</div>
+	)}
+
+	{state.phase === "inside" && (
+		<div class="block">
+			<p class="line big">
+				اليوم <strong>{state.day_of_ramadan}</strong> من {ramadanMonthName}
+			</p>
+			{state.eid && (
+				<p class="line">
+					<span class="label">عيد الفطر :</span>
+					{state.eid.resolved.certainty === "estimated" && (
+						<span class="approx">≈</span>
+					)}
+					<time datetime={state.eid.resolved.gregorian}>
+						{fmtGreg(state.eid.resolved.gregorian)}
+					</time>
+					{daysUntilEid !== null && (
+						<span class="days">— {daysLabel(daysUntilEid)}</span>
+					)}
+				</p>
+			)}
+			<SourceLine
+				certainty={state.eid?.resolved.certainty ?? "estimated"}
+				authority={authority ?? "وزارة الأوقاف والشؤون الإسلامية"}
+				source_url={state.eid?.resolved.covering_source?.source_url}
+				captured_at={state.eid?.resolved.covering_source?.captured_at}
+				anchor_month_name_ar={
+					state.eid?.resolved.estimated_from
+						? monthMetaFromNumber(
+								state.eid.resolved.estimated_from.hijri_month,
+							)?.name_ar
+						: undefined
+				}
+				anchor_year={state.eid?.resolved.estimated_from?.hijri_year}
+			/>
+		</div>
+	)}
+
+	{state.phase === "after" && (
+		<p class="line">
+			انتهى رمضان {ramadanYear - 1} هـ. الشهر القادم منتظَر :{" "}
+			{fmtGreg(state.ramadan.resolved.gregorian)} —{" "}
+			{daysLabel(daysUntilRamadan)}
+		</p>
+	)}
+</section>
+
+<style>
+	.ramadan {
+		background: color-mix(in srgb, var(--brand) 5%, var(--surface));
+		border: 1px solid color-mix(in srgb, var(--brand) 30%, var(--border));
+		border-radius: 10px;
+		padding: 1.5rem 1.75rem;
+		margin-bottom: 2rem;
+	}
+	.ramadan.is-promoted {
+		border-color: color-mix(in srgb, var(--brand) 55%, transparent);
+	}
+	.phase-inside {
+		background: color-mix(in srgb, var(--brand) 10%, var(--surface));
+	}
+	.ramadan-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		font-size: 0.85rem;
+		color: var(--muted);
+		margin-bottom: 0.5rem;
+	}
+	.ramadan-eyebrow {
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+	}
+	.ramadan-title {
+		display: flex;
+		gap: 0.5rem;
+		align-items: baseline;
+		margin: 0 0 0.75rem;
+		font-size: 1.75rem;
+		font-weight: 700;
+	}
+	.mark {
+		color: var(--brand);
+		font-size: 0.75em;
+	}
+	.block {
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+	}
+	.line {
+		margin: 0;
+		color: var(--text);
+		font-size: 0.95rem;
+	}
+	.line.big {
+		font-size: 1.15rem;
+	}
+	.line strong {
+		font-size: 1.3em;
+		color: var(--brand);
+		margin: 0 0.25rem;
+	}
+	.label {
+		color: var(--muted);
+		margin-inline-end: 0.25rem;
+	}
+	.approx {
+		color: #f97316;
+		font-weight: 700;
+		margin-inline-end: 0.15rem;
+	}
+	.days {
+		color: var(--muted);
+		margin-inline-start: 0.25rem;
+	}
+</style>

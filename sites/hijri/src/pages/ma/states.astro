@@ -1,0 +1,123 @@
+---
+import Base from "../../layouts/Base.astro";
+import CertaintyBadge from "../../components/CertaintyBadge.astro";
+import SourceLine from "../../components/SourceLine.astro";
+
+/*
+ * Dev-only badge preview. Not linked from anywhere. Noindex.
+ * Purpose: eyeball every certainty state without seeding fixtures.
+ *
+ * URL: /ma/states/. Not indexed via robots meta. Astro's underscore
+ * routing rule blocks _-prefixed files, so we keep this behind
+ * noindex + the visual "[dev]" tag to signal intent.
+ */
+---
+
+<Base
+	title="[dev] certainty states"
+	description="preview of all certainty pill states"
+	noindex={true}
+>
+	<h1>Certainty states preview</h1>
+	<p class="lead">Not indexed (robots noindex). Dev preview only. URL: <code>/ma/states/</code>.</p>
+
+	<section class="grid">
+		<div class="cell">
+			<h3>confirmed_official</h3>
+			<CertaintyBadge certainty="confirmed_official" size="md" />
+			<div class="src-wrap">
+				<SourceLine
+					certainty="confirmed_official"
+					authority="وزارة الأوقاف والشؤون الإسلامية"
+					source_url="https://habous.gov.ma/example"
+					captured_at="2026-07-04T15:00:00Z"
+				/>
+			</div>
+		</div>
+
+		<div class="cell">
+			<h3>confirmed_auto</h3>
+			<CertaintyBadge certainty="confirmed_auto" size="md" />
+			<div class="src-wrap">
+				<SourceLine
+					certainty="confirmed_auto"
+					authority="وزارة الأوقاف والشؤون الإسلامية"
+					source_url="https://habous.gov.ma/example"
+					captured_at="2026-07-04T15:00:00Z"
+				/>
+			</div>
+		</div>
+
+		<div class="cell">
+			<h3>estimated</h3>
+			<CertaintyBadge certainty="estimated" size="md" />
+			<div class="src-wrap">
+				<SourceLine
+					certainty="estimated"
+					anchor_month_name_ar="مُحرَّم"
+					anchor_year={1448}
+				/>
+			</div>
+		</div>
+
+		<div class="cell">
+			<h3>awaitingTonight (modifier)</h3>
+			<CertaintyBadge certainty="estimated" awaitingTonight={true} size="md" />
+			<div class="src-wrap">
+				<SourceLine certainty="estimated" awaitingTonight={true} />
+			</div>
+		</div>
+
+		<div class="cell">
+			<h3>sm sizes</h3>
+			<div class="row">
+				<CertaintyBadge certainty="confirmed_auto" size="sm" />
+				<CertaintyBadge certainty="estimated" size="sm" />
+				<CertaintyBadge certainty="estimated" awaitingTonight={true} size="sm" />
+			</div>
+		</div>
+	</section>
+
+	<style>
+		h1 {
+			font-size: 1.75rem;
+			font-weight: 700;
+			margin: 0 0 0.5rem;
+		}
+		.lead {
+			color: var(--muted);
+			margin-bottom: 2rem;
+		}
+		.lead code {
+			background: var(--bg);
+			padding: 0.15em 0.35em;
+			border-radius: 3px;
+		}
+		.grid {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+			gap: 1rem;
+		}
+		.cell {
+			padding: 1rem;
+			background: var(--surface);
+			border: 1px solid var(--border);
+			border-radius: 6px;
+		}
+		.cell h3 {
+			margin: 0 0 0.75rem;
+			font-size: 0.85rem;
+			color: var(--muted);
+			font-weight: 500;
+			font-family: monospace;
+		}
+		.src-wrap {
+			margin-top: 0.75rem;
+		}
+		.row {
+			display: flex;
+			gap: 0.5rem;
+			flex-wrap: wrap;
+		}
+	</style>
+</Base>

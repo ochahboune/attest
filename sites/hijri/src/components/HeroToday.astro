@@ -1,0 +1,189 @@
+---
+import CertaintyBadge from "./CertaintyBadge.astro";
+import SourceLine from "./SourceLine.astro";
+import {
+	formatHijri,
+	formatGregorianFull,
+	type HijriToday,
+} from "@veille/hijri-engine";
+
+/*
+ * HERO — Today. Two visual modes:
+ *
+ *   NORMAL   → giant Hijri date, small holiday chip if the month has
+ *              one nearby, certainty pill top-right.
+ *   HOLIDAY  → the holiday NAME becomes the title, date drops to a
+ *              sub-line. Renders exceptionally to signal the day.
+ *
+ * The awaiting_tonight state is not a HERO concern (today itself is
+ * always confirmed as long as we have the month announcement).
+ * However, when today is day 29, the "tomorrow" note is exposed as a
+ * small line at the bottom, still with a matching CertaintyBadge in
+ * awaitingTonight mode.
+ */
+
+interface Props {
+	today: HijriToday | null;
+	nowGregorian: string;
+	authority?: string;
+	// Overrides the mapping from ConfirmedMonthStart.source_certainty
+	// when the calling page has more context (e.g. read directly from
+	// the DB row).
+}
+
+const { today, nowGregorian, authority } = Astro.props;
+
+const src = today?.source;
+const cert = src?.source_certainty ?? "confirmed_auto";
+
+const isHolidayMode = today?.holiday_today != null;
+---
+
+<section
+	class:list={["hero", isHolidayMode ? "hero-holiday" : "hero-plain"]}
+>
+	{
+		today ? (
+			<>
+				<div class="hero-head">
+					<span class="hero-eyebrow">اليوم</span>
+					<CertaintyBadge certainty={cert} size="sm" />
+				</div>
+
+				{isHolidayMode ? (
+					<>
+						<h1 class="hero-title holiday-title">
+							<span class="mark" aria-hidden="true">
+								✦
+							</span>
+							{today.holiday_today!.name_ar}
+						</h1>
+						<p class="hero-sub">
+							{formatHijri(today)} — <time datetime={nowGregorian}>
+								{formatGregorianFull(nowGregorian)}
+							</time>
+						</p>
+						{today.holiday_today!.note_ar && (
+							<p class="hero-note">{today.holiday_today!.note_ar}</p>
+						)}
+					</>
+				) : (
+					<>
+						<h1 class="hero-title">{formatHijri(today)}</h1>
+						<p class="hero-sub">
+							<time datetime={nowGregorian}>{formatGregorianFull(nowGregorian)}</time>
+						</p>
+					</>
+				)}
+
+				{today.certainty === "sighting_tonight" && (
+					<div class="hero-tomorrow">
+						<CertaintyBadge certainty="estimated" awaitingTonight={true} size="sm" />
+						<span class="tomorrow-text">{today.tomorrow_note_ar}</span>
+					</div>
+				)}
+				{today.certainty === "awaiting_next_month" && (
+					<div class="hero-tomorrow">
+						<CertaintyBadge certainty="estimated" awaitingTonight={true} size="sm" />
+						<span class="tomorrow-text">{today.tomorrow_note_ar}</span>
+					</div>
+				)}
+
+				<SourceLine
+					certainty={cert}
+					authority={authority ?? "وزارة الأوقاف والشؤون الإسلامية"}
+					source_url={src?.source_url}
+					captured_at={src?.captured_at}
+				/>
+			</>
+		) : (
+			<div class="hero-empty">
+				<h1>لم يُحسب تاريخ اليوم الهجري بعد</h1>
+				<p>
+					لا يوجد بلاغ رسمي يغطّي التاريخ الحالي في قاعدة البيانات. سيظهر
+					التاريخ تلقائياً بمجرّد استخراج بلاغ الشهر الجاري.
+				</p>
+			</div>
+		)
+	}
+</section>
+
+<style>
+	.hero {
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: 12px;
+		padding: 1.75rem 2rem;
+		margin-bottom: 2rem;
+	}
+	.hero-holiday {
+		border-color: color-mix(in srgb, var(--brand) 55%, transparent);
+		background: color-mix(in srgb, var(--brand) 8%, var(--surface));
+	}
+
+	.hero-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		font-size: 0.85rem;
+		color: var(--muted);
+		margin-bottom: 0.5rem;
+	}
+	.hero-eyebrow {
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+	}
+
+	.hero-title {
+		font-size: clamp(2.2rem, 6vw, 3.25rem);
+		font-weight: 700;
+		margin: 0;
+		line-height: 1.1;
+	}
+	.hero-title.holiday-title {
+		display: flex;
+		gap: 0.5rem;
+		align-items: baseline;
+	}
+	.mark {
+		color: var(--brand);
+		font-size: 0.85em;
+		line-height: 1;
+	}
+
+	.hero-sub {
+		margin: 0.5rem 0 0;
+		color: var(--muted);
+		font-size: 0.95rem;
+	}
+	.hero-note {
+		margin: 0.35rem 0 0;
+		color: var(--text);
+		font-size: 0.9rem;
+	}
+
+	.hero-tomorrow {
+		margin-top: 1.1rem;
+		padding: 0.7rem 0.9rem;
+		background: var(--bg);
+		border-radius: 6px;
+		font-size: 0.9rem;
+		display: flex;
+		gap: 0.75rem;
+		align-items: center;
+		flex-wrap: wrap;
+	}
+	.tomorrow-text {
+		color: var(--text);
+	}
+
+	.hero-empty h1 {
+		font-size: 1.4rem;
+		font-weight: 600;
+		margin: 0 0 0.5rem;
+	}
+	.hero-empty p {
+		margin: 0;
+		color: var(--muted);
+	}
+</style>

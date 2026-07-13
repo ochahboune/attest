@@ -11,6 +11,10 @@
 	},
 	"dependencies": {
 		"@veille/db": "workspace:*",
+		"@veille/hijri-engine": "workspace:*",
 		"astro": "^5.0.0"
+	},
+	"devDependencies": {
+		"@astrojs/check": "^0.9.9"
 	}
 }

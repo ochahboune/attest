@@ -1,0 +1,84 @@
+---
+/*
+ * The single-source-of-truth certainty pill. Every date on the site
+ * flows through this component. Three base states + one modifier:
+ *
+ *   confirmed_official  — human /correct commit ✔ vert
+ *   confirmed_auto      — A1 auto commit (single/dual source) ✔ vert
+ *   estimated           — pure astronomy, no confirmation yet ⏱ orange
+ *   awaitingTonight     — modifier: "sighting tonight" state ⏳ orange
+ *
+ * The distinction between confirmed_official and confirmed_auto is
+ * NOT hidden — it belongs on the accompanying source line (rendered
+ * via the "source" slot), never in the badge color.
+ */
+
+interface Props {
+	certainty: "confirmed_official" | "confirmed_auto" | "estimated";
+	awaitingTonight?: boolean;
+	size?: "sm" | "md";
+}
+
+const { certainty, awaitingTonight = false, size = "md" } = Astro.props;
+
+// awaitingTonight takes over the visual state — its message is more
+// specific than "estimated" and matters more to the reader.
+const effective = awaitingTonight ? "awaiting_tonight" : certainty;
+
+const labelAr: Record<typeof effective, string> = {
+	confirmed_official: "مؤكَّد",
+	confirmed_auto: "مؤكَّد",
+	estimated: "تقديري — بانتظار البلاغ الرسمي",
+	awaiting_tonight: "في انتظار بلاغ الليلة",
+} as const;
+
+const icon: Record<typeof effective, string> = {
+	confirmed_official: "✓",
+	confirmed_auto: "✓",
+	estimated: "⏱",
+	awaiting_tonight: "⏳",
+} as const;
+---
+
+<span
+	class:list={["cbadge", `is-${effective}`, `size-${size}`]}
+	aria-label={labelAr[effective]}
+>
+	<span class="cbadge-icon" aria-hidden="true">{icon[effective]}</span>
+	<span class="cbadge-label">{labelAr[effective]}</span>
+</span>
+
+<style>
+	.cbadge {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		padding: 0.2rem 0.6rem;
+		border-radius: 4px;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+	.size-sm {
+		font-size: 0.75rem;
+	}
+	.size-md {
+		font-size: 0.85rem;
+	}
+	.cbadge-icon {
+		font-size: 0.85em;
+	}
+
+	.is-confirmed_official,
+	.is-confirmed_auto {
+		color: #4ade80;
+		background: color-mix(in srgb, #4ade80 12%, transparent);
+	}
+	.is-estimated {
+		color: #f97316;
+		background: color-mix(in srgb, #f97316 12%, transparent);
+	}
+	.is-awaiting_tonight {
+		color: #facc15;
+		background: color-mix(in srgb, #facc15 15%, transparent);
+	}
+</style>

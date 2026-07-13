@@ -1,8 +1,21 @@
 ---
 import Base from "../../layouts/Base.astro";
-import ConfirmedBadge from "../../components/ConfirmedBadge.astro";
-import QuoteBlock from "../../components/QuoteBlock.astro";
-import { getLatestActive, parsePayload } from "../../lib/db.ts";
+import HeroToday from "../../components/HeroToday.astro";
+import NextHoliday from "../../components/NextHoliday.astro";
+import RamadanSection from "../../components/RamadanSection.astro";
+import WhenWidget from "../../components/WhenWidget.astro";
+import { getAllActive, parsePayload } from "../../lib/db.ts";
+import {
+	deriveHijriToday,
+	holidayBySlug,
+	isInsideRamadan,
+	monthNumberFromArabic,
+	nextHoliday,
+	resolveHoliday,
+	HOLIDAYS,
+	type Certainty,
+	type ConfirmedMonthStart,
+} from "@veille/hijri-engine";
 
 interface HijriPayload {
 	hijri_month: string;
@@ -10,77 +23,149 @@ interface HijriPayload {
 	gregorian_start: string;
 }
 
-const row = getLatestActive("hijri_month_start", "MA", "ma-habous");
-const payload = row ? parsePayload<HijriPayload>(row) : null;
+const rows = getAllActive("hijri_month_start", "MA", "ma-habous");
 
-const gregorianFmt = payload
-	? new Intl.DateTimeFormat("ar", {
-			year: "numeric",
-			month: "long",
-			day: "numeric",
-			weekday: "long",
-		}).format(new Date(payload.gregorian_start))
-	: null;
+function certaintyFromRow(commitMode: string): Certainty {
+	if (commitMode === "human") return "confirmed_official";
+	return "confirmed_auto";
+}
+
+const starts: ConfirmedMonthStart[] = rows.flatMap((row) => {
+	const payload = parsePayload<HijriPayload>(row);
+	const monthNumber = monthNumberFromArabic(payload.hijri_month);
+	if (monthNumber === null) return [];
+	return [
+		{
+			hijri_year: payload.hijri_year,
+			hijri_month: monthNumber,
+			gregorian_start: payload.gregorian_start,
+			quote: row.quote,
+			source_url: row.source_url,
+			captured_at: row.captured_at,
+			authority_id: row.authority_id,
+			source_certainty: certaintyFromRow(row.commit_mode),
+		},
+	];
+});
+
+const nowGregorian = new Date().toISOString().slice(0, 10);
+const today = deriveHijriToday(starts, nowGregorian);
+
+// ─── Ramadan resolution (always attempted) ─────────────────────────
+const currentHijriYear = today?.year ?? 1447;
+const ramadanInside = isInsideRamadan(nowGregorian, starts);
+const eidCurrentYear = resolveHoliday(
+	holidayBySlug("eid-al-fitr")!,
+	currentHijriYear,
+	starts,
+);
+const ramadanTargetYear =
+	eidCurrentYear && eidCurrentYear.resolved.gregorian < nowGregorian
+		? currentHijriYear + 1
+		: currentHijriYear;
+const ramadanCurrent = resolveHoliday(
+	holidayBySlug("ramadan-start")!,
+	ramadanTargetYear,
+	starts,
+);
+const eidCurrent = resolveHoliday(
+	holidayBySlug("eid-al-fitr")!,
+	ramadanTargetYear,
+	starts,
+);
+
+type Phase = "before" | "inside" | "after";
+let ramadanPhase: Phase = "before";
+if (ramadanInside.inside) ramadanPhase = "inside";
+else if (ramadanCurrent && ramadanCurrent.resolved.gregorian < nowGregorian) {
+	ramadanPhase = "after";
+}
+
+// ─── Next holiday + Option-A fusion ─────────────────────────────────
+const next = nextHoliday(nowGregorian, starts, HOLIDAYS);
+const nextIsRamadanRelated =
+	next?.holiday.slug === "ramadan-start" ||
+	next?.holiday.slug === "laylat-al-qadr" ||
+	next?.holiday.slug === "eid-al-fitr";
+
+// ─── Widget query parsing ───────────────────────────────────────────
+const widgetParams = {
+	mode: Astro.url.searchParams.get("mode") ?? undefined,
+	holiday: Astro.url.searchParams.get("holiday") ?? undefined,
+	day: Astro.url.searchParams.get("day") ?? undefined,
+	month: Astro.url.searchParams.get("month") ?? undefined,
+	year: Astro.url.searchParams.get("year") ?? undefined,
+};
+
+const pageTitle = "المغرب — التقويم الهجري";
+const canonical = new URL(Astro.url.pathname, Astro.site ?? "https://attest.local/").toString();
 ---
 
 <Base
-	title="المغرب — التقويم الهجري"
-	description="بدايات الأشهر الهجرية في المغرب كما تعلنها وزارة الأوقاف والشؤون الإسلامية."
+	title={pageTitle}
+	description="تاريخ اليوم الهجري في المغرب مشتقّ من بلاغات وزارة الأوقاف، بحساب فلكي دقيق لكل ما لم يُؤكَّد بعد."
+	canonical={canonical}
 >
 	<nav aria-label="مسار التصفح" class="crumbs">
 		<a href="/">الرئيسية</a> <span>/</span> <span>المغرب</span>
 	</nav>
-	<h1>المغرب — بداية الشهر الهجري</h1>
-	<p class="authority">وزارة الأوقاف والشؤون الإسلامية</p>
+	<header class="page-header">
+		<h1>المغرب — التقويم الهجري</h1>
+		<p class="authority">وزارة الأوقاف والشؤون الإسلامية</p>
+	</header>
 
-	{
-		!row || !payload ? (
-			<div class="empty">
-				<p>لم تُسجَّل بعد أي بلاغ رسمي في قاعدة البيانات.</p>
-				<p class="hint">
-					شغّل عامل الاستخراج على البلاغ الأخير، ثم أدرج الحدث بأمر
-					<code>tsx packages/db/src/scripts/insert-from-pipeline.ts</code>.
-				</p>
-			</div>
-		) : (
-			<article class="event">
-				<div class="event-head">
-					<div>
-						<span class="hijri">{payload.hijri_month} {payload.hijri_year} هـ</span>
-						<time class="gregorian" datetime={payload.gregorian_start}>
-							{gregorianFmt}
-						</time>
-					</div>
-					<ConfirmedBadge
-						commit_mode={row.commit_mode as "auto_single" | "auto_dual" | "human"}
-						confirmed_at={row.confirmed_at}
-					/>
-				</div>
+	<HeroToday
+		today={today}
+		nowGregorian={nowGregorian}
+		authority="وزارة الأوقاف والشؤون الإسلامية"
+	/>
 
-				<QuoteBlock
-					quote={row.quote}
-					source_url={row.source_url}
-					captured_at={row.captured_at}
-					quote_lang={row.quote_lang}
+	{nextIsRamadanRelated && ramadanCurrent ? (
+		<RamadanSection
+			state={{
+				phase: "before",
+				ramadan: ramadanCurrent,
+				eid: eidCurrent,
+			}}
+			nowGregorian={nowGregorian}
+			promoted={true}
+		/>
+	) : (
+		<>
+			{next && (
+				<NextHoliday
+					next={next}
+					nowGregorian={nowGregorian}
+					authority="وزارة الأوقاف والشؤون الإسلامية"
 				/>
+			)}
+			{ramadanCurrent && (
+				<RamadanSection
+					state={{
+						phase: ramadanPhase,
+						ramadan: ramadanCurrent,
+						eid: eidCurrent,
+						...(ramadanInside.inside
+							? { day_of_ramadan: ramadanInside.day }
+							: {}),
+					}}
+					nowGregorian={nowGregorian}
+					promoted={false}
+				/>
+			)}
+		</>
+	)}
 
-				<footer class="meta">
-					<dl>
-						<dt>الثقة</dt>
-						<dd>{row.confidence === "high" ? "مرتفعة" : "متوسطة"}</dd>
-						<dt>وضع الالتزام</dt>
-						<dd>
-							{row.commit_mode === "auto_dual"
-								? "تلقائي — تحقّق من مصدرَين"
-								: row.commit_mode === "human"
-									? "تصحيح يدوي"
-									: "تلقائي — مصدر واحد"}
-						</dd>
-					</dl>
-				</footer>
-			</article>
-		)
-	}
+	<WhenWidget
+		starts={starts}
+		nowGregorian={nowGregorian}
+		params={widgetParams}
+		basePath="/ma/"
+	/>
+
+	<footer class="page-footer">
+		<a href="/ma/sources/">مصادر البلاغات المسجَّلة →</a>
+	</footer>
 
 	<style>
 		.crumbs {
@@ -94,68 +179,34 @@ const gregorianFmt = payload
 		.crumbs a:hover {
 			color: var(--brand);
 		}
-		h1 {
-			font-size: 2rem;
-			font-weight: 700;
-			margin-bottom: 0.25rem;
+		.page-header {
+			margin-bottom: 1.5rem;
+		}
+		.page-header h1 {
+			font-size: 1.5rem;
+			font-weight: 600;
+			margin: 0 0 0.25rem;
+			color: var(--muted);
+			letter-spacing: 0.02em;
 		}
 		.authority {
 			color: var(--muted);
-			margin: 0 0 2rem;
-			font-size: 0.95rem;
+			margin: 0;
+			font-size: 0.85rem;
 		}
-		.empty {
-			padding: 2rem;
-			background: var(--surface);
-			border: 1px dashed var(--border);
-			border-radius: 6px;
-		}
-		.empty .hint {
-			font-size: 0.9rem;
-			color: var(--muted);
-			margin-top: 0.75rem;
-		}
-		.empty code {
-			background: var(--bg);
-			padding: 0.15em 0.35em;
-			border-radius: 3px;
-			font-size: 0.85em;
-		}
-		.event-head {
-			display: flex;
-			flex-wrap: wrap;
-			gap: 1rem;
-			align-items: center;
-			justify-content: space-between;
-			margin-bottom: 0.5rem;
-		}
-		.hijri {
-			display: block;
-			font-size: 1.75rem;
-			font-weight: 700;
-		}
-		.gregorian {
-			display: block;
-			color: var(--muted);
-			margin-top: 0.25rem;
-		}
-		.meta {
-			margin-top: 1.5rem;
+		.page-footer {
+			margin-top: 2.5rem;
 			padding-top: 1rem;
-			border-top: 1px solid var(--border);
+			border-top: 1px dashed var(--border);
+			font-size: 0.85rem;
 		}
-		.meta dl {
-			display: grid;
-			grid-template-columns: max-content 1fr;
-			gap: 0.25rem 1rem;
-			margin: 0;
-			font-size: 0.9rem;
-		}
-		.meta dt {
+		.page-footer a {
 			color: var(--muted);
+			text-decoration: none;
 		}
-		.meta dd {
-			margin: 0;
+		.page-footer a:hover {
+			color: var(--brand);
+			text-decoration: underline;
 		}
 	</style>
 </Base>

@@ -1,0 +1,134 @@
+---
+import CertaintyBadge from "./CertaintyBadge.astro";
+import SourceLine from "./SourceLine.astro";
+import {
+	monthMetaFromNumber,
+	type ResolvedHoliday,
+} from "@veille/hijri-engine";
+
+interface Props {
+	next: ResolvedHoliday;
+	nowGregorian: string;
+	authority?: string;
+}
+
+const { next, nowGregorian, authority } = Astro.props;
+
+const gregFmt = new Intl.DateTimeFormat("ar", {
+	weekday: "long",
+	year: "numeric",
+	month: "long",
+	day: "numeric",
+}).format(new Date(`${next.resolved.gregorian}T00:00:00Z`));
+
+const daysUntil = Math.round(
+	(new Date(`${next.resolved.gregorian}T00:00:00Z`).getTime() -
+		new Date(`${nowGregorian}T00:00:00Z`).getTime()) /
+		(24 * 60 * 60 * 1000),
+);
+
+const hijriMonthMeta = monthMetaFromNumber(next.resolved.hijri_month);
+const hijriDate = `${next.resolved.hijri_day} ${hijriMonthMeta?.name_ar ?? ""} ${next.resolved.hijri_year} هـ`;
+
+const daysLabel =
+	daysUntil === 0
+		? "اليوم"
+		: daysUntil === 1
+			? "غداً"
+			: daysUntil <= 10
+				? `بعد ${daysUntil} أيام`
+				: `بعد ${daysUntil} يوماً`;
+---
+
+<section class="next">
+	<header class="next-head">
+		<span class="next-eyebrow">القادم</span>
+		<CertaintyBadge certainty={next.resolved.certainty} size="sm" />
+	</header>
+
+	<h2 class="next-title">
+		<span class="mark" aria-hidden="true">✦</span>
+		{next.holiday.name_ar}
+	</h2>
+
+	<p class="next-hijri">{hijriDate}</p>
+
+	<p class="next-gregorian">
+		{next.resolved.certainty === "estimated" && <span class="approx-mark">≈</span>}
+		<time datetime={next.resolved.gregorian}>{gregFmt}</time>
+		<span class="days-until">— {daysLabel}</span>
+	</p>
+
+	{next.holiday.note_ar && <p class="next-note">{next.holiday.note_ar}</p>}
+
+	<SourceLine
+		certainty={next.resolved.certainty}
+		authority={authority ?? "وزارة الأوقاف والشؤون الإسلامية"}
+		source_url={next.resolved.covering_source?.source_url}
+		captured_at={next.resolved.covering_source?.captured_at}
+		anchor_month_name_ar={
+			next.resolved.estimated_from
+				? monthMetaFromNumber(next.resolved.estimated_from.hijri_month)?.name_ar
+				: undefined
+		}
+		anchor_year={next.resolved.estimated_from?.hijri_year}
+	/>
+</section>
+
+<style>
+	.next {
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		padding: 1.5rem 1.75rem;
+		margin-bottom: 2rem;
+	}
+	.next-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		font-size: 0.85rem;
+		color: var(--muted);
+		margin-bottom: 0.5rem;
+	}
+	.next-eyebrow {
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+	}
+	.next-title {
+		display: flex;
+		gap: 0.5rem;
+		align-items: baseline;
+		margin: 0 0 0.5rem;
+		font-size: 1.75rem;
+		font-weight: 700;
+	}
+	.mark {
+		color: var(--brand);
+		font-size: 0.75em;
+		line-height: 1;
+	}
+	.next-hijri {
+		margin: 0;
+		font-size: 1.05rem;
+		color: var(--text);
+	}
+	.next-gregorian {
+		margin: 0.3rem 0 0;
+		color: var(--muted);
+		font-size: 0.95rem;
+	}
+	.approx-mark {
+		color: #f97316;
+		font-weight: 700;
+		margin-inline-end: 0.25rem;
+	}
+	.days-until {
+		color: var(--muted);
+	}
+	.next-note {
+		margin: 0.5rem 0 0;
+		font-size: 0.85rem;
+		color: var(--muted);
+	}
+</style>

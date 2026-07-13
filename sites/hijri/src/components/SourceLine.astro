@@ -1,0 +1,106 @@
+---
+/*
+ * Companion to CertaintyBadge. Renders the source attribution line
+ * that ALWAYS accompanies a date. Never optional.
+ */
+
+interface Props {
+	certainty: "confirmed_official" | "confirmed_auto" | "estimated";
+	awaitingTonight?: boolean;
+	authority?: string;         // e.g., "وزارة الأوقاف والشؤون الإسلامية"
+	source_url?: string;
+	captured_at?: string;       // ISO
+	/** anchor's gregorian_start when certainty === "estimated" */
+	anchor_month_name_ar?: string;
+	anchor_year?: number;
+}
+
+const {
+	certainty,
+	awaitingTonight = false,
+	authority,
+	source_url,
+	captured_at,
+	anchor_month_name_ar,
+	anchor_year,
+} = Astro.props;
+
+const dateFmt = captured_at
+	? new Intl.DateTimeFormat("ar", {
+			year: "numeric",
+			month: "long",
+			day: "numeric",
+		}).format(new Date(captured_at))
+	: null;
+---
+
+<p class="source-line">
+	<span class="source-label">المصدر :</span>
+	{
+		certainty === "confirmed_official" && (
+			<>
+				بلاغ {authority ?? "الجهة الرسمية"}
+				{dateFmt && <> — {dateFmt}</>}
+				{source_url && (
+					<>
+						{" ("}
+						<a href={source_url} target="_blank" rel="noopener noreferrer">
+							الوصلة
+						</a>
+						{")"}
+					</>
+				)}
+				{" — تصحيح موثَّق"}
+			</>
+		)
+	}
+	{
+		certainty === "confirmed_auto" && (
+			<>
+				بلاغ رسمي — تحقّق آلي
+				{dateFmt && <> ({dateFmt})</>}
+				{source_url && (
+					<>
+						{" — "}
+						<a href={source_url} target="_blank" rel="noopener noreferrer">
+							رابط الصفحة الأصلية
+						</a>
+					</>
+				)}
+			</>
+		)
+	}
+	{
+		certainty === "estimated" && !awaitingTonight && (
+			<>
+				حساب فلكي انطلاقاً من آخر بلاغ مؤكَّد
+				{anchor_month_name_ar && anchor_year && (
+					<> ({anchor_month_name_ar} {anchor_year} هـ)</>
+				)}
+			</>
+		)
+	}
+	{
+		awaitingTonight && (
+			<>سيُعلَن مساء اليوم بعد تحرّي الهلال</>
+		)
+	}
+</p>
+
+<style>
+	.source-line {
+		margin: 0.35rem 0 0;
+		font-size: 0.8rem;
+		color: var(--muted);
+	}
+	.source-label {
+		color: var(--muted);
+	}
+	.source-line a {
+		color: var(--muted);
+		text-decoration: underline;
+	}
+	.source-line a:hover {
+		color: var(--brand);
+	}
+</style>

@@ -1,0 +1,184 @@
+---
+import Base from "../../layouts/Base.astro";
+import ConfirmedBadge from "../../components/ConfirmedBadge.astro";
+import QuoteBlock from "../../components/QuoteBlock.astro";
+import { getAllActive, parsePayload } from "../../lib/db.ts";
+
+/*
+ * Audit trail page: every confirmed hijri_month_start row we hold
+ * for MA / ma-habous, with quote, source URL, and commit provenance.
+ * Not linked from top nav — accessed via the footer "مصادر البلاغات
+ * المسجَّلة" link on /ma/.
+ */
+
+interface HijriPayload {
+	hijri_month: string;
+	hijri_year: number;
+	gregorian_start: string;
+}
+
+const rows = getAllActive("hijri_month_start", "MA", "ma-habous");
+
+const gregorianFmt = (iso: string) =>
+	new Intl.DateTimeFormat("ar", {
+		year: "numeric",
+		month: "long",
+		day: "numeric",
+		weekday: "long",
+	}).format(new Date(iso));
+
+const records = rows.map((row) => {
+	const payload = parsePayload<HijriPayload>(row);
+	return {
+		row,
+		hijri_month: payload.hijri_month,
+		hijri_year: payload.hijri_year,
+		gregorian_start: payload.gregorian_start,
+		gregorian_fmt: gregorianFmt(payload.gregorian_start),
+		commit_mode: row.commit_mode as "auto_single" | "auto_dual" | "human",
+		confidence_ar: row.confidence === "high" ? "مرتفعة" : "متوسطة",
+		commit_mode_ar:
+			row.commit_mode === "auto_dual"
+				? "تلقائي — تحقّق من مصدرَين"
+				: row.commit_mode === "human"
+					? "تصحيح يدوي"
+					: "تلقائي — مصدر واحد",
+	};
+});
+---
+
+<Base
+	title="مصادر البلاغات المسجَّلة — المغرب"
+	description="سجلّ البلاغات الرسمية لبدايات الأشهر الهجرية في المغرب."
+>
+	<nav aria-label="مسار التصفح" class="crumbs">
+		<a href="/">الرئيسية</a> <span>/</span>{" "}
+		<a href="/ma/">المغرب</a> <span>/</span> <span>المصادر</span>
+	</nav>
+	<h1>مصادر البلاغات المسجَّلة</h1>
+	<p class="lead">
+		كل صف هنا يقابل بلاغاً رسمياً لبداية شهر هجري في المغرب، مع الاستشهاد
+		الحرفي بالنص ورابط المصدر. تُستخدم هذه البلاغات لبناء التقويم على
+		<a href="/ma/">صفحة المغرب</a>.
+	</p>
+
+	{
+		records.length === 0 ? (
+			<p class="empty">لم يُسجَّل بعد أي بلاغ رسمي.</p>
+		) : (
+			<div class="records-list">
+				{records.map((r) => (
+					<article class="event">
+						<div class="event-head">
+							<div>
+								<span class="hijri">
+									{r.hijri_month} {r.hijri_year} هـ
+								</span>
+								<time class="gregorian" datetime={r.gregorian_start}>
+									{r.gregorian_fmt}
+								</time>
+							</div>
+							<ConfirmedBadge
+								commit_mode={r.commit_mode}
+								confirmed_at={r.row.confirmed_at}
+							/>
+						</div>
+						<QuoteBlock
+							quote={r.row.quote}
+							source_url={r.row.source_url}
+							captured_at={r.row.captured_at}
+							quote_lang={r.row.quote_lang}
+						/>
+						<footer class="meta">
+							<dl>
+								<dt>الثقة</dt>
+								<dd>{r.confidence_ar}</dd>
+								<dt>وضع الالتزام</dt>
+								<dd>{r.commit_mode_ar}</dd>
+							</dl>
+						</footer>
+					</article>
+				))}
+			</div>
+		)
+	}
+
+	<style>
+		.crumbs {
+			font-size: 0.9rem;
+			color: var(--muted);
+			margin-bottom: 1rem;
+		}
+		.crumbs a {
+			color: var(--muted);
+		}
+		.crumbs a:hover {
+			color: var(--brand);
+		}
+		h1 {
+			font-size: 1.75rem;
+			font-weight: 700;
+			margin: 0 0 0.5rem;
+		}
+		.lead {
+			color: var(--muted);
+			margin-bottom: 2rem;
+			max-width: 60ch;
+		}
+		.lead a {
+			color: var(--muted);
+			text-decoration: underline;
+		}
+		.empty {
+			color: var(--muted);
+		}
+		.records-list {
+			display: flex;
+			flex-direction: column;
+			gap: 1.75rem;
+		}
+		.event {
+			padding: 1.25rem;
+			background: var(--surface);
+			border: 1px solid var(--border);
+			border-radius: 8px;
+		}
+		.event-head {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 1rem;
+			align-items: center;
+			justify-content: space-between;
+			margin-bottom: 0.5rem;
+		}
+		.hijri {
+			display: block;
+			font-size: 1.35rem;
+			font-weight: 700;
+		}
+		.gregorian {
+			display: block;
+			color: var(--muted);
+			margin-top: 0.25rem;
+			font-size: 0.9rem;
+		}
+		.meta {
+			margin-top: 1rem;
+			padding-top: 0.75rem;
+			border-top: 1px solid var(--border);
+		}
+		.meta dl {
+			display: grid;
+			grid-template-columns: max-content 1fr;
+			gap: 0.25rem 1rem;
+			margin: 0;
+			font-size: 0.9rem;
+		}
+		.meta dt {
+			color: var(--muted);
+		}
+		.meta dd {
+			margin: 0;
+		}
+	</style>
+</Base>

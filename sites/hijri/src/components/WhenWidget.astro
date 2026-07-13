@@ -1,0 +1,400 @@
+---
+import CertaintyBadge from "./CertaintyBadge.astro";
+import SourceLine from "./SourceLine.astro";
+import {
+	HIJRI_MONTHS,
+	HOLIDAYS,
+	monthMetaFromNumber,
+	resolveHijriDate,
+	resolveHolidayBySlug,
+	type ConfirmedMonthStart,
+	type ResolvedDate,
+} from "@veille/hijri-engine";
+
+/*
+ * The "متى؟" widget. Two modes, both server-rendered from a plain
+ * GET form (no JS). Every filled URL is an indexable page.
+ *
+ * Mode 1 — Fête :  ?mode=holiday&holiday=<slug>&year=<hijri_year>
+ * Mode 2 — Date libre : ?mode=free&day=<n>&month=<n>&year=<n>
+ *
+ * Rules enforced here:
+ *   - past resolved dates → rejected with a friendly message,
+ *   - day 30 in an estimated month → append "إذا كان الشهر 30 يوماً"
+ *     (astronomical months can be 29 or 30 days),
+ *   - result-less state (no anchor at all) → shows the form with an
+ *     explanatory note.
+ */
+
+interface Props {
+	starts: ConfirmedMonthStart[];
+	nowGregorian: string;
+	params: {
+		mode?: string;
+		holiday?: string;
+		day?: string;
+		month?: string;
+		year?: string;
+	};
+	basePath: string; // e.g., "/ma/"
+}
+
+const { starts, nowGregorian, params, basePath } = Astro.props;
+
+// ─── Parse query ────────────────────────────────────────────────────
+
+function parsePositiveInt(v?: string): number | null {
+	if (!v) return null;
+	const n = Number(v);
+	return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+const mode = params.mode === "free" ? "free" : "holiday";
+
+let result: null | {
+	kind: "holiday" | "free";
+	resolved: ResolvedDate;
+	holidayName?: string;
+	holidayNote?: string;
+	label?: string;
+} = null;
+let error: string | null = null;
+
+if (mode === "holiday" && params.holiday) {
+	const year = parsePositiveInt(params.year);
+	if (!year) {
+		error = "أدخل سنة هجرية صحيحة.";
+	} else {
+		const r = resolveHolidayBySlug(params.holiday, year, starts);
+		if (!r) {
+			error = "تعذّر حساب هذه المناسبة — قد تكون بعيدة عن نطاق الجدول الفلكي أو السنة سابقة للمرساة.";
+		} else if (r.resolved.gregorian <= nowGregorian) {
+			error = "هذه الأداة للتواريخ القادمة فقط.";
+		} else {
+			result = {
+				kind: "holiday",
+				resolved: r.resolved,
+				holidayName: r.holiday.name_ar,
+				holidayNote: r.holiday.note_ar,
+			};
+		}
+	}
+} else if (mode === "free" && (params.day || params.month || params.year)) {
+	const day = parsePositiveInt(params.day);
+	const month = parsePositiveInt(params.month);
+	const year = parsePositiveInt(params.year);
+	if (!day || !month || !year) {
+		error = "أدخل يوماً وشهراً وسنة صحيحين.";
+	} else if (month > 12) {
+		error = "الشهر يجب أن يكون بين 1 و 12.";
+	} else if (day > 30) {
+		error = "اليوم يجب أن يكون بين 1 و 30.";
+	} else {
+		const r = resolveHijriDate(
+			{ hijri_day: day, hijri_month: month, hijri_year: year },
+			starts,
+		);
+		if (!r) {
+			error =
+				"لا يوجد بلاغ رسمي يسمح باستخراج هذه السنة — الحساب متاح فقط ابتداءً من آخر بلاغ مؤكَّد.";
+		} else if (r.gregorian <= nowGregorian) {
+			error = "هذه الأداة للتواريخ القادمة فقط.";
+		} else {
+			const monthMeta = monthMetaFromNumber(month);
+			result = {
+				kind: "free",
+				resolved: r,
+				label: `${day} ${monthMeta?.name_ar ?? ""} ${year} هـ`,
+			};
+		}
+	}
+}
+
+// ─── Format result ──────────────────────────────────────────────────
+
+function fmtGreg(iso: string): string {
+	return new Intl.DateTimeFormat("ar", {
+		weekday: "long",
+		year: "numeric",
+		month: "long",
+		day: "numeric",
+	}).format(new Date(`${iso}T00:00:00Z`));
+}
+
+const currentHijriYear =
+	starts
+		.filter((s) => s.gregorian_start <= nowGregorian)
+		.sort((a, b) => (a.gregorian_start < b.gregorian_start ? 1 : -1))[0]
+		?.hijri_year ?? new Date().getUTCFullYear() - 579;
+
+const yearOptions = [
+	currentHijriYear,
+	currentHijriYear + 1,
+	currentHijriYear + 2,
+	currentHijriYear + 3,
+];
+
+const showDay30Note =
+	result?.kind === "free" &&
+	result.resolved.hijri_day === 30 &&
+	result.resolved.certainty === "estimated";
+---
+
+<section class="widget">
+	<header class="widget-head">
+		<h2>متى ؟</h2>
+		<p class="widget-hint">
+			احسب تاريخ فَعالية هجرية قادمة (فقط المستقبل). النتائج مؤكَّدة عند وجود
+			بلاغ رسمي، وتقديرية عند غيابه.
+		</p>
+	</header>
+
+	<div class="widget-tabs">
+		<a
+			href={`${basePath}?mode=holiday`}
+			class:list={["tab", mode === "holiday" ? "is-active" : null]}
+			data-astro-prefetch
+		>
+			مناسبة
+		</a>
+		<a
+			href={`${basePath}?mode=free`}
+			class:list={["tab", mode === "free" ? "is-active" : null]}
+			data-astro-prefetch
+		>
+			تاريخ حرّ
+		</a>
+	</div>
+
+	{mode === "holiday" ? (
+		<form method="get" action={basePath} class="widget-form">
+			<input type="hidden" name="mode" value="holiday" />
+			<label>
+				<span>المناسبة</span>
+				<select name="holiday" required>
+					{HOLIDAYS.map((h) => (
+						<option value={h.slug} selected={params.holiday === h.slug}>
+							{h.name_ar}
+						</option>
+					))}
+				</select>
+			</label>
+			<label>
+				<span>السنة الهجرية</span>
+				<select name="year" required>
+					{yearOptions.map((y) => (
+						<option value={y} selected={params.year === String(y)}>
+							{y} هـ
+						</option>
+					))}
+				</select>
+			</label>
+			<button type="submit">احسب</button>
+		</form>
+	) : (
+		<form method="get" action={basePath} class="widget-form">
+			<input type="hidden" name="mode" value="free" />
+			<label>
+				<span>اليوم</span>
+				<input
+					type="number"
+					name="day"
+					min="1"
+					max="30"
+					value={params.day ?? ""}
+					required
+				/>
+			</label>
+			<label>
+				<span>الشهر</span>
+				<select name="month" required>
+					{HIJRI_MONTHS.map((m) => (
+						<option value={m.number} selected={params.month === String(m.number)}>
+							{m.number}. {m.name_ar}
+						</option>
+					))}
+				</select>
+			</label>
+			<label>
+				<span>السنة</span>
+				<input
+					type="number"
+					name="year"
+					min={currentHijriYear}
+					max={currentHijriYear + 3}
+					value={params.year ?? ""}
+					required
+				/>
+			</label>
+			<button type="submit">احسب</button>
+		</form>
+	)}
+
+	{error && (
+		<div class="widget-error" role="alert">
+			<span aria-hidden="true">⚠</span> {error}
+		</div>
+	)}
+
+	{result && (
+		<div class="widget-result">
+			<header class="result-head">
+				<span class="result-eyebrow">النتيجة</span>
+				<CertaintyBadge certainty={result.resolved.certainty} size="sm" />
+			</header>
+			<h3 class="result-title">
+				{result.kind === "holiday" ? result.holidayName : result.label}
+			</h3>
+			<p class="result-line">
+				{result.resolved.certainty === "estimated" && (
+					<span class="approx">≈</span>
+				)}
+				<time datetime={result.resolved.gregorian}>
+					{fmtGreg(result.resolved.gregorian)}
+				</time>
+			</p>
+			{showDay30Note && (
+				<p class="result-note">
+					إذا كان هذا الشهر 30 يوماً. قد يكون 29 يوماً فقط، وفي هذه الحالة
+					يقابل اليوم 30 اليومَ الأول من الشهر التالي.
+				</p>
+			)}
+			{result.holidayNote && (
+				<p class="result-note">{result.holidayNote}</p>
+			)}
+			<SourceLine
+				certainty={result.resolved.certainty}
+				authority="وزارة الأوقاف والشؤون الإسلامية"
+				source_url={result.resolved.covering_source?.source_url}
+				captured_at={result.resolved.covering_source?.captured_at}
+				anchor_month_name_ar={
+					result.resolved.estimated_from
+						? monthMetaFromNumber(result.resolved.estimated_from.hijri_month)
+								?.name_ar
+						: undefined
+				}
+				anchor_year={result.resolved.estimated_from?.hijri_year}
+			/>
+		</div>
+	)}
+</section>
+
+<style>
+	.widget {
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		padding: 1.5rem 1.75rem;
+		margin-bottom: 2rem;
+	}
+	.widget-head h2 {
+		margin: 0 0 0.25rem;
+		font-size: 1.35rem;
+		font-weight: 700;
+	}
+	.widget-hint {
+		margin: 0 0 1.25rem;
+		color: var(--muted);
+		font-size: 0.9rem;
+	}
+	.widget-tabs {
+		display: flex;
+		gap: 0.35rem;
+		margin-bottom: 1rem;
+	}
+	.tab {
+		padding: 0.4rem 0.75rem;
+		border-radius: 4px;
+		background: var(--bg);
+		color: var(--muted);
+		text-decoration: none;
+		font-size: 0.85rem;
+		border: 1px solid transparent;
+	}
+	.tab.is-active {
+		color: var(--text);
+		border-color: var(--border);
+	}
+	.widget-form {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+		gap: 0.75rem;
+		align-items: end;
+	}
+	.widget-form label {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		font-size: 0.85rem;
+		color: var(--muted);
+	}
+	.widget-form input,
+	.widget-form select {
+		background: var(--bg);
+		border: 1px solid var(--border);
+		color: var(--text);
+		padding: 0.5rem 0.6rem;
+		border-radius: 4px;
+		font-family: inherit;
+		font-size: 0.95rem;
+	}
+	.widget-form button {
+		padding: 0.55rem 1rem;
+		background: var(--brand);
+		color: white;
+		border: none;
+		border-radius: 4px;
+		font-weight: 700;
+		cursor: pointer;
+		font-size: 0.95rem;
+	}
+	.widget-form button:hover {
+		background: var(--brand-hover);
+	}
+
+	.widget-error {
+		margin-top: 1rem;
+		padding: 0.75rem 0.9rem;
+		background: color-mix(in srgb, #f97316 12%, transparent);
+		color: #f97316;
+		border-radius: 6px;
+		font-size: 0.9rem;
+	}
+
+	.widget-result {
+		margin-top: 1.25rem;
+		padding-top: 1rem;
+		border-top: 1px solid var(--border);
+	}
+	.result-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		font-size: 0.85rem;
+		color: var(--muted);
+		margin-bottom: 0.4rem;
+	}
+	.result-eyebrow {
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+	}
+	.result-title {
+		margin: 0 0 0.4rem;
+		font-size: 1.4rem;
+		font-weight: 700;
+	}
+	.result-line {
+		margin: 0;
+		color: var(--text);
+	}
+	.approx {
+		color: #f97316;
+		font-weight: 700;
+		margin-inline-end: 0.15rem;
+	}
+	.result-note {
+		margin: 0.5rem 0 0;
+		color: var(--muted);
+		font-size: 0.85rem;
+	}
+</style>

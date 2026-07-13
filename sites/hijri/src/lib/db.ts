@@ -33,6 +33,29 @@ export function getLatestActive(
 	return getClient().latestActiveEvent(event_type, country_code, authority_id);
 }
 
+/**
+ * All active (non-superseded) events of a type for a (country,
+ * authority) pair, ordered by created_at DESC. Used by the Hijri
+ * today derivation to walk every confirmed month start we hold.
+ */
+export function getAllActive(
+	event_type: EventType,
+	country_code: string,
+	authority_id: string,
+): EventRow[] {
+	const db = getClient().rawDb();
+	return db
+		.prepare<[string, string, string]>(
+			`SELECT * FROM events
+			 WHERE event_type = ?
+			   AND country_code = ?
+			   AND authority_id = ?
+			   AND supersedes IS NULL
+			 ORDER BY created_at DESC`,
+		)
+		.all(event_type, country_code, authority_id) as EventRow[];
+}
+
 export function parsePayload<T>(row: EventRow): T {
 	return JSON.parse(row.payload_json) as T;
 }
